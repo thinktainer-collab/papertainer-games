@@ -272,3 +272,8 @@ input, select, textarea {font-size: 1rem; min-width: 0;}
 .year-months small {margin-top: 2px;}
 .year-line li {display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .9rem;}
 .annual-credit {display: block; margin-top: 14px;}
+
+/* Way back to the game list. */
+.nav .back {display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 44px; margin-right: -4px; text-decoration: none; font-weight: 800; font-size: 1.2rem; border-radius: 999px;}
+.nav .logo {margin-right: auto;}
+footer a {margin-left: auto; white-space: nowrap; font-weight: 700;}

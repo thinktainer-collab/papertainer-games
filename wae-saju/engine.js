@@ -7,6 +7,13 @@ const costumes={
 };
 const dayMs=86400000;
 const mod=(n,m)=>((n%m)+m)%m;
+// Korean particle after a word: josa('갑','과/와') -> '과'. Trailing quotes/brackets are ignored.
+function josa(word,pair){
+ const t=String(word).replace(/[’”'")\]\s]+$/,''),code=t.charCodeAt(t.length-1)-0xac00;
+ const final=code>=0&&code<11172?code%28:0,[withFinal,without]=pair.split('/');
+ if(pair==='으로/로')return final&&final!==8?withFinal:without;
+ return final?withFinal:without;
+}
 // The reference civil day (1992-10-24 in Korea) is 계유, index 9.
 function dayCycleIndex(stamp){
  return mod(9+(stamp-Date.UTC(1992,9,24))/dayMs,60);
@@ -15,7 +22,8 @@ function getChart(p){
  const match=/^(\d{4})-?(\d{2})-?(\d{2})$/.exec(p.birth.trim());
  if(!match)throw Error('생년월일을 8자리로 적어주세요.');
  const [y,m,d]=match.slice(1).map(Number);
- if(y<1900||y>2027||m<1||m>12||d<1)throw Error('1900~2027년 사이의 생년월일을 확인해주세요.');
+ if(y<1900||y>2027)throw Error('1900~2027년 사이의 생년월일을 확인해주세요.');
+ if(m<1||m>12||d<1)throw Error('월과 일을 확인해주세요.');
  let stamp;
  if(p.cal==='solar'){
    stamp=Date.UTC(y,m-1,d);
@@ -36,7 +44,9 @@ function getChart(p){
  let hourPillar='';
  if(p.time){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time))throw Error('시각을 확인해주세요.');
  const h=Number(p.time.slice(0,2)), b=Math.floor((h+1)/2)%12;
- hourPillar=stems[(2*(index%5)+b)%10]+branches[b];}
+ // 23:00-23:59 keeps today's day pillar (midnight boundary) but starts the next 자시 in the hour cycle.
+ const hourDay=h===23?index+1:index;
+ hourPillar=stems[(2*(hourDay%5)+b)%10]+branches[b];}
  return {...yearMonthPillars(stamp,p.time),day:stems[index%10]+branches[index%12],hour:hourPillar,element:elements[Math.floor((index%10)/2)]};
 }
 const samples={
@@ -46,7 +56,7 @@ const samples={
 };
 // Each scene has two possible voices, a concrete ambiguity and one rehearsal.
 const scenes=[
- {match:/생각보다/,mode:'say',title:'용의어는 ‘생각보다’',a:'내 예상에서 한 칸 더 좋아졌다는 뜻이야.',b:'잠깐, 원래 어느 정도를 예상했는데?',why:'말한 쪽은 머릿속 초안과 결과를 비교했을 수 있어요. 듣는 쪽 귀에는 내 실력을 평가한 말처럼 남을 수 있고요.',alt:'이 부분, 특히 마음에 들어.',after:'비교의 대상이 사라지고 좋았던 부분을 짚어주는 말이 됐어요.'},
+ {match:/생각보다/,mode:'say',title:'용의자는 ‘생각보다’',a:'내 예상에서 한 칸 더 좋아졌다는 뜻이야.',b:'잠깐, 원래 어느 정도를 예상했는데?',why:'말한 쪽은 머릿속 초안과 결과를 비교했을 수 있어요. 듣는 쪽 귀에는 내 실력을 평가한 말처럼 남을 수 있고요.',alt:'이 부분, 특히 마음에 들어.',after:'비교의 대상이 사라지고 좋았던 부분을 짚어주는 말이 됐어요.'},
  {match:/웬일|먼저.*전화/,mode:'say',title:'반가움 뒤의 ‘먼저’',a:'화면에 이름이 떠서 반가웠어!',b:'내가 평소에 전화를 너무 안 했나?',why:'말한 사람은 오늘 울린 전화를, 들은 사람은 전화하지 않았던 날들을 떠올렸을지 몰라요.',alt:'네 목소리 들으니까 좋다.',after:'지난 통화 횟수를 셀 틈이 줄었어요. 반갑다는 오늘 기분이 먼저 들려요.'},
  {match:/내가 할게|제가 할게|내가 할께/,mode:'say',title:'도움의 손일까, 교대 신호일까?',a:'짐을 조금 덜어주고 싶었어.',b:'내가 하던 건 여기서 멈춰야 하나?',why:'일을 넘겨받겠다는 말에는 이유가 생략돼 있어요. 둘이 듣는 빈칸에는 배려도, 조급함도 들어갈 수 있어요.',alt:'이 부분 내가 도와주면 어때?',after:'결정이 제안으로 바뀌었어요. 상대에게 고를 자리가 생겨요.'},
  {match:/편한 대로|편한대로|알아서/,mode:'say',title:'자유 이용권, 범위는 어디까지?',a:'원하는 걸 골라도 난 정말 괜찮아.',b:'혹시 이미 원하는 답이 있나?',why:'선택권을 줘도 무엇을 골라도 되는지는 서로 다르게 상상할 수 있어요.',alt:'둘 다 좋아. 네가 끌리는 걸로 하자.',after:'허용되는 선택지가 보이니 눈치로 채워야 할 부분이 줄어요.'},
@@ -80,7 +90,7 @@ const localReadings=[
  {rx:/천천히|급한\s*(?:건|거|일은|것은)\s*아니|서두르지|시간\s*날\s*때/,title:'여유는 얼마만큼일까?',a:'재촉하고 싶지 않아서 여유를 뒀어.',b:'오늘 안에? 아니면 이번 주 안에?',why:'속도를 낮춰도 된다는 말과 기한이 언제인지는 별개의 정보예요.',alt:'금요일까지 편한 시간에 해줘.',after:'예시로 기한을 보태니 속도를 스스로 정하기 쉬워졌어요.'},
  {rx:/한숨|고개.{0,4}(?:저었|끄덕)|팔짱|자리.{0,3}(?:옮겼|떴)|등.{0,3}돌렸/,title:'몸짓 한 번의 자막',a:'그 순간 몸이 먼저 움직였을 수도 있어.',b:'내 말에 대한 반응일까, 그냥 그때 나온 동작일까?',why:'두 일이 연달아 일어나면 하나가 다른 하나의 대답처럼 보일 수 있어요. 무엇을 보고 반응했는지는 아직 열려 있어요.',altBy:'listener',alt:'방금 내 얘기를 듣고 떠오른 게 있어?',after:'몸짓을 단정하지 않고 그 순간을 가볍게 물어봤어요.'},
  {rx:/메뉴|뭐\s*먹|아무거나|먹고\s*싶은|골라\s*(?:봐|줘)|네가\s*(?:골라|정해)/,title:'고르라는 말, 범위는 어디까지?',a:'네 취향을 먼저 듣고 싶었어.',b:'정말 내가 고르면 돼? 빼고 싶은 것도 있을까?',why:'선택을 맡긴다는 말에는 좋아하지 않는 선택지가 숨어 있을 수 있어요.',alt:'나는 두 가지 다 좋아. 네가 더 끌리는 걸로 하자.',after:'어디까지 골라도 되는지 한 발 또렷해졌어요.'},
- {rx:/농담|장난|ㅋㅋ|ㅎㅎ|놀렸|놀리|웃(?:으며|으면서|었)/,title:'웃음의 타이밍은 같았을까?',a:'조금 가볍게 넘기고 싶었을까?',b:'나랑 같이 웃는 건지, 내 얘길 웃는 건지 궁금해.',why:'웃음의 대상과 타이밍이 서로에게 다르게 보일 수 있어요.',alt:'분위기를 풀고 싶었어. 너한테는 어떻게 들렸어?',after:'웃음에 상대가 느낀 온도를 확인할 수 있게 했어요.'}
+ {rx:/농담|장난|ㅋㅋ|ㅎㅎ|놀렸|놀리|웃(?:으며|으면서|었)/,title:'웃음의 타이밍은 같았을까?',a:'조금 가볍게 넘기고 싶었을까?',b:'나랑 같이 웃는 건지, 내 얘길 웃는 건지 궁금해.',why:'웃음의 대상과 타이밍이 서로에게 다르게 보일 수 있어요.',alt:'분위기를 풀고 싶었어. 너한테는 어떻게 들렸어?',after:'내 웃음이 상대에게 어떻게 들렸는지 물어봤어요.'}
 ];
 function matchedWords(text,match){
  const tail=text.slice(match.index+match[0].length).match(/^[가-힣A-Za-z0-9]{1,12}/);
@@ -114,7 +124,7 @@ function readScene(mode,input,people){
  if(data.custom&&focus.length>4){
   const hinge=focus.match(/(?:했는데|었는데|았는데|였는데|인데|했지만|그런데|그러더니|하더니|했더니|하고 나서|하자마자)\s*([^.!?。？！]{2,80})/);
   if(hinge){data.title='앞 장면과 뒤 장면 사이';data.b='“'+compactQuote(hinge[1],23)+'” 쪽이 나는 더 기억에 남아.';data.why+=' 특히 뒤에 나온 “'+compactQuote(hinge[1],28)+'”가 앞 장면의 반응이었는지 생각해볼 수 있어요.';}
-  else if(!quoted&&!/[?？]/.test(focus)&&mode!=='action'){data.b='“'+compactQuote(focus,18)+'”라는 부분, 나는 어떻게 들었지? '+data.b;}
+  else if(!quoted&&!/[?？]/.test(focus)&&mode!=='action'){data.b='“'+compactQuote(focus,18)+'”라는 말이 귀에 남아. '+data.b;}
  }
  if(people){
   const words={목:'다음 행동',화:'대화의 온도',토:'앞뒤 사정',금:'구체적인 표현',수:'말 뒤의 여운'};
@@ -208,7 +218,7 @@ const needleVoices={
 };
 function leadPin(reading){return reading.hits.find(h=>h.key==='day')||reading.hits[0];}
 function needleVoice(ch,reading){const hit=leadPin(reading);if(hit)return needleVoices[hit.han];const r=characterRole(ch);return [r.title,r.summary,r.line];}
-function needleSummary(ch,r){if(r.hits.length){const lead=leadPin(r);return lead.han+'에서 떠올린 역할은 ‘'+needleVoices[lead.han][0]+'’예요.';}return (r.missing.length?'확인한 기둥에서는':'네 기둥에서는')+' 바늘 글자가 쉬어 가요. 이 장면은 ‘'+characterRole(ch).title+'’로 읽어봐요.';}
+function needleSummary(ch,r){if(r.hits.length){const lead=leadPin(r);const title=needleVoices[lead.han][0];return lead.han+'에서 떠올린 역할은 ‘'+title+'’'+josa(title,'이에요/예요')+'.';}return (r.missing.length?'확인한 기둥에서는':'네 기둥에서는')+' 현침살 글자가 보이지 않아요. 이 장면은 ‘'+characterRole(ch).title+'’'+josa(characterRole(ch).title,'으로/로')+' 읽어봐요.';}
 function pairReading(myChart,theirChart){
  const m=needleReading(myChart),f=needleReading(theirChart);
  const myLead=leadPin(m),theirLead=leadPin(f);

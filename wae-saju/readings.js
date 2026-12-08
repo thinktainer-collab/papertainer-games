@@ -79,9 +79,9 @@ function deepPortrait(chart){
  return [
   {label:'타고난 기질',heading:role.title,paragraphs:[
    chart.day+'일주의 '+dayStem+'에서 빌려온 대사는 “'+role.line+'”예요. '+role.summary,
-   season?'태어난 달의 지지 '+chart.month[1]+'는 명리의 계절로 '+season+'에 들어요. 이 캐릭터를 '+seasonCues[season]+'에 놓아보면 그 대사가 어떻게 들릴까요?':'태어난 달이 절기 경계에 걸려 있어요. 여기서는 확실히 읽을 수 있는 일주의 대사에서 시작해요.']},
+   season?'태어난 달의 지지 '+chart.month[1]+josa(chart.month[1],'은/는')+' 명리의 계절로 '+season+'에 들어요. 이 캐릭터를 '+seasonCues[season]+'에 놓아보면 그 대사가 어떻게 들릴까요?':'태어난 달이 절기 경계에 걸려 있어요. 여기서는 확실히 읽을 수 있는 일주의 대사에서 시작해요.']},
   {label:'일과 배움',heading:monthGod?'일할 때 꺼내는 카드 · '+monthGod:'일하는 나를 떠올리는 질문',paragraphs:monthGod?[
-   '일간 '+dayStem+'와 월간 '+chart.month[0]+'의 관계를 '+monthGod+'이라고 불러요. 이 풀이에서 가져온 단어는 ‘'+godStories[monthGod].word+'’예요.',
+   '일간 '+dayStem+josa(dayStem,'과/와')+' 월간 '+chart.month[0]+'의 관계를 '+monthGod+josa(monthGod,'이라고/라고')+' 불러요. 이 풀이에서 가져온 단어는 ‘'+godStories[monthGod].word+'’'+josa(godStories[monthGod].word,'이에요/예요')+'.',
    workHabits[monthGod]]:[
    '월간을 확정하기 어려워요. 대신 평소에 손이 먼저 가는 일을 하나 떠올려봐요. 누가 시켜서 한 일과 끝난 뒤에도 다시 떠오른 일은 같았나요?',role.summary]},
   {label:'가까운 관계',heading:'내 대사는 상대 귀에 어떻게 들릴까?',paragraphs:[
@@ -92,7 +92,7 @@ function deepPortrait(chart){
 const monthPrompts=[
  '새해 약속 중 지금도 기대되는 것 하나를 골라봐요.','기다리던 답장이 있다면 어떤 말을 듣고 싶은지 적어봐요.',
  '처음 만나는 사람에게 내가 자주 맡는 역할을 소개해봐요.','손이 잘 안 가는 일을 같이 시작할 사람을 떠올려봐요.',
- '고마웠던 사람에게 그때의 한 장면을 돌려줘요.','상반기에 해 본 일 중 한 번 더 해보고 싶은 일을 골라봐요.',
+ '고마웠던 사람에게 어떤 순간이 고마웠는지 말해봐요.','상반기에 해 본 일 중 한 번 더 해보고 싶은 일을 골라봐요.',
  '휴일 하루를 어떻게 보내고 싶은지 각자 한 문장씩 써봐요.','늘 가는 길에서 한 번쯤 들르고 싶던 곳을 정해봐요.',
  '미뤄둔 약속 하나를 이번 달 달력에 올려봐요.','올해 들은 칭찬 중 아직 기억나는 말을 꺼내봐요.',
  '마무리하고 싶은 일 하나에서 마지막 한 동작을 정해봐요.','한 해 동안 내 편이 되어준 사람에게 한 장면을 들려줘요.'
@@ -112,15 +112,15 @@ function annualReading(chart,year){
  const topics=annualTopics[group];
  const monthGod=chart.month?tenGod(chart.day[0],chart.month[0]):'';
  const workNote=monthGod?(monthGod===theme.god
-  ? '태어난 달의 천간에서도 '+monthGod+'이 나와요. 평소 손에 익은 방식을 내년의 낯선 일에 한 번 써보는 장면으로 읽을 수 있어요.'
-  : '태어난 달에서 가져온 단어는 ‘'+godStories[monthGod].word+'’, 내년의 단어는 ‘'+theme.word+'’예요. 익숙한 방식으로 시작하더라도 두 번째 단어를 떠올리면 어떤 선택이 달라질까요?'):'';
+  ? '태어난 달의 천간에서도 '+monthGod+josa(monthGod,'이/가')+' 나와요. 평소 손에 익은 방식을 내년의 낯선 일에 한 번 써보는 장면으로 읽을 수 있어요.'
+  : '태어난 달에서 가져온 단어는 ‘'+godStories[monthGod].word+'’, 내년의 단어는 ‘'+theme.word+'’'+josa(theme.word,'이에요/예요')+'. 익숙한 방식으로 시작하더라도 두 번째 단어를 떠올리면 어떤 선택이 달라질까요?'):'';
  const homeElement=branchElements[branches.indexOf(chart.day[1])];
  const yearElement=branchElements[branches.indexOf(theme.pillar[1])];
  const yearVoice={
   목:'다음엔 뭐 해볼까?',화:'방금 그거 좋았어!',토:'우리 일단 앉아서 얘기할까?',
   금:'딱 한 가지만 먼저 정할까?',수:'잠깐, 네 생각도 더 듣고 싶어.'
  };
- const homeNote='일지 '+chart.day[1]+'('+homeElement+')와 내년의 지지 '+theme.pillar[1]+'('+yearElement+')를 대사로 옮겨봤어요. '+
+ const homeNote='일지 '+chart.day[1]+'('+homeElement+')'+josa(homeElement,'과/와')+' 내년의 지지 '+theme.pillar[1]+'('+yearElement+')'+josa(yearElement,'을/를')+' 대사로 옮겨봤어요. '+
   (homeElement===yearElement?'둘의 첫 대사가 겹치네요. “'+yearVoice[homeElement]+'” 같은 말을 하고도 떠올린 장면은 어디가 다를까요?':
   '내 입에 익은 “'+yearVoice[homeElement]+'” 옆에 “'+yearVoice[yearElement]+'”를 놓아보면 대화가 어디로 이어질까요?');
  const months=monthPrompts.map((prompt,index)=>{

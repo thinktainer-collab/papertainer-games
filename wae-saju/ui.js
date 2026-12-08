@@ -7,12 +7,35 @@ const defaults=[
 ];
 const storageKey='wae.cast.v1';
 let cast=defaults.map(p=>({...p})), savedPartner='example';
-function valid(p){if(!p||typeof p.id!=='string'||typeof p.name!=='string'||!p.name.trim()||!['solar','lunar','leap'].includes(p.cal)||typeof p.rel!=='string')return false;try{getChart(p);return true;}catch{return false;}}
-try{const s=JSON.parse(localStorage.getItem(storageKey));if(s&&Array.isArray(s.people)&&s.people.filter(p=>p.id==='me').length===1&&s.people.every(valid)&&new Set(s.people.map(p=>p.id)).size===s.people.length){cast=s.people;savedPartner=s.partner;}}catch{}
+function valid(p){if(!p||typeof p.id!=='string'||!p.id||p.id==='new'||typeof p.name!=='string'||!p.name.trim()||!['solar','lunar','leap'].includes(p.cal)||typeof p.rel!=='string')return false;try{getChart(p);return true;}catch{return false;}}
+// Keep every readable character. If anything had to be dropped, keep the raw copy under a backup key first.
+let recoveredNotice='',protectStored=false;
+(()=>{
+ let raw=null;try{raw=localStorage.getItem(storageKey);}catch{return;}
+ if(raw===null)return;
+ let s=null;try{s=JSON.parse(raw);}catch{}
+ const people=s&&Array.isArray(s.people)?s.people:[];
+ const kept=[],seen=new Set();
+ for(const p of people){if(valid(p)&&!seen.has(p.id)){seen.add(p.id);kept.push(p);}}
+ const lost=!Array.isArray(s?.people)||kept.length!==people.length;
+ if(!kept.some(p=>p.id==='me'))kept.unshift({...defaults[0]});
+ cast=kept;savedPartner=typeof s?.partner==='string'?s.partner:'';
+ if(lost){
+  // Never overwrite an earlier backup. If no backup can be written, stop saving so the original stays intact.
+  let backedUp=false;
+  try{
+   const prefix=storageKey+'.backup';
+   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(prefix)&&localStorage.getItem(k)===raw){backedUp=true;break;}}
+   if(!backedUp){localStorage.setItem(localStorage.getItem(prefix)===null?prefix:prefix+'.'+Date.now(),raw);backedUp=true;}
+  }catch{}
+  if(backedUp)recoveredNotice='저장된 캐릭터 일부를 읽지 못해 빼두었어요. 원래 기록은 이 브라우저에 따로 보관했어요.';
+  else{protectStored=true;recoveredNotice='저장된 캐릭터 일부를 읽지 못했어요. 원래 기록을 지키려고 이번 화면의 변경은 저장하지 않아요.';}
+ }
+})();
 let mode='heard',currentPartner=cast.find(p=>p.id===savedPartner&&p.id!=='me')?.id||cast.find(p=>p.id!=='me')?.id||'';
 let last=null,editId=null,toastTimer, drafts={...Object.fromEntries(Object.keys(samples).map(k=>[k,samples[k][0]]))};
 const sampleIndex={heard:0,action:0,future:0}, me=()=>cast.find(p=>p.id==='me'), partner=()=>cast.find(p=>p.id===currentPartner);
-function save(){try{localStorage.setItem(storageKey,JSON.stringify({people:cast,partner:currentPartner}));return true;}catch{return false;}}
+function save(){if(protectStored)return false;try{localStorage.setItem(storageKey,JSON.stringify({people:cast,partner:currentPartner}));return true;}catch{return false;}}
 function toast(msg){$('status').textContent=msg;$('status').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('status').hidden=true,4200);}
 function drawFace(look,element,small=false){
  const tone=look.color||elementColors[element]||'#c8cabf';
@@ -25,11 +48,11 @@ function drawFace(look,element,small=false){
  n.append(el('i'),el('b'));return n;
 }
 function face(p,small=false){return drawFace(lookOf(p),getChart(p).element,small);}
-function view(name){if(!['scene','cast','notes'].includes(name))name='scene';document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==name);for(const b of document.querySelectorAll('[data-page]')){b.classList.toggle('active',b.dataset.page===name);if(b.dataset.page===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);if(name==='cast')refreshOpenBooks();window.scrollTo(0,0);}
+function view(name){if(!['scene','cast','notes'].includes(name))name='scene';$('status').hidden=true;document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==name);for(const b of document.querySelectorAll('[data-page]')){b.classList.toggle('active',b.dataset.page===name);if(b.dataset.page===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}if(location.hash!=='#'+name&&(location.hash||name!=='scene'))history.replaceState(null,'','#'+name);if(name==='cast')refreshOpenBooks();window.scrollTo(0,0);}
 function portraitPanel(chart){
  const portrait=chartPortrait(chart), panel=el('div','portrait-panel');
  panel.append(el('h3','','일간 '+chart.day[0]+' · '+chart.element+'의 '+portrait.habit[0]));
- panel.append(el('small','book-fine',chart.day+'에서 첫 글자 ‘'+chart.day[0]+'’가 일간이에요. 이 글자를 주인공으로 한 장면을 그려봤어요.'));
+ panel.append(el('small','book-fine',chart.day+'에서 첫 글자 ‘'+chart.day[0]+'’'+josa(chart.day[0],'이/가')+' 일간이에요. 이 글자를 주인공으로 한 장면을 그려봤어요.'));
  panel.append(el('p','',portrait.habit[1]),el('p','',portrait.habit[2]));
  const grid=el('dl','birth-pillars');
  for(const [key,label] of pillarOrder){
@@ -55,7 +78,7 @@ function portraitPanel(chart){
   panel.append(section);
  }
  const balance=el('details','reading-fold');
- balance.append(el('summary','','오행 숫자는 어떻게 읽을까?'),el('p','','확인한 기둥의 천간과 지지 대표 오행을 한 글자씩 셌어요. 가장 많은 오행은 종종 등장하는 등장인물처럼 읽어봐요. 계절에 따른 힘의 세기나 용신을 판정하는 점수와는 계산법이 달라요.'));
+ balance.append(el('summary','','오행 숫자는 어떻게 읽을까?'),el('p','','확인한 기둥의 천간과 지지 대표 오행을 한 글자씩 셌어요. 가장 많은 오행은 자주 등장하는 배역처럼 읽어봐요. 계절에 따른 힘의 세기나 용신을 판정하는 점수와는 계산법이 달라요.'));
  panel.append(balance);
  return panel;
 }
@@ -74,7 +97,7 @@ function annualPanel(chart,year){
  const panel=el('div','annual-panel');
  const lead=el('section','annual-lead');
  lead.append(el('small','chapter-label',year+'년 · '+theme.pillar+'년'),el('h3','',theme.title),el('p','',theme.lead));
- lead.append(el('p','year-basis','일간 '+chart.day[0]+'와 '+year+'년의 천간 '+theme.pillar[0]+'를 짝지으면 ‘'+theme.god+'’이에요. 이 관계에서 빌려온 주제는 ‘'+theme.word+'’예요.'));
+ lead.append(el('p','year-basis','일간 '+chart.day[0]+josa(chart.day[0],'과/와')+' '+year+'년의 천간 '+theme.pillar[0]+josa(theme.pillar[0],'을/를')+' 짝지으면 ‘'+theme.god+'’'+josa(theme.god,'이에요/예요')+'. 이 관계에서 빌려온 주제는 ‘'+theme.word+'’'+josa(theme.word,'이에요/예요')+'.'));
  panel.append(lead,el('h4','chapter-heading','생활 속에서는 어떻게 읽힐까?'));
  for(const [key,label] of [['work','일과 창작'],['money','재물과 소비'],['home','집과 가까운 사람'],['rhythm','생활 리듬']]){
   const section=el('section','year-topic');section.append(el('h4','',label),el('p','',topics[key]));
@@ -150,7 +173,7 @@ function updateCast(){
  for(const o of cast.filter(c=>c.id!=='me'))menu.append(new Option(o.name+(o.rel?' · '+o.rel:''),o.id));
  menu.append(new Option('＋ 상대 만들기','new'));menu.value=p?p.id:'new';
  $('pairHint').textContent=(m.sample||p?.sample)?'예시 캐릭터로 바로 시작해요. ‘내 캐릭터’에서 바꿀 수 있어요.':'두 사람의 캐릭터가 이 장면을 연기해요.';
- const list=$('roster');list.replaceChildren();for(const c of cast){const card=el('article','roster-item'), info=el('div','info'), ch=getChart(c);info.append(el('strong','',c.name),el('small','',[(c.id==='me'?'나':c.rel||'상대'),ch.day+'일주',c.sample?'예시':''].filter(Boolean).join(' · ')));
+ const list=$('roster');list.replaceChildren();for(const c of cast){const card=el('article','roster-item'), info=el('div','info'), ch=getChart(c);info.append(el('strong','',c.name),el('small','',[(c.id==='me'?'내 캐릭터':c.rel||'상대'),ch.day+'일주',c.sample?'예시':''].filter(Boolean).join(' · ')));
  const role=characterRole(ch);
  info.append(el('strong','role-title',role.title),el('p','role-text',role.summary+' '+role.tempo));
  const controls=el('div','actions'), edit=el('button','secondary','편집');edit.onclick=()=>editProfile(c.id);controls.append(edit);
@@ -282,7 +305,7 @@ function renderFriends(){
  const list=$('friendReadings');list.replaceChildren();
  const friends=cast.filter(c=>c.id!=='me');
  if(!friends.length){
-  const box=el('div','friends-empty'),add=el('button','secondary','친구 캐릭터 만들기');
+  const box=el('div','friends-empty'),add=el('button','secondary','상대 캐릭터 만들기');
   add.onclick=()=>editProfile(null);box.append(el('p','','아직 등장할 친구가 없어요.'),add);list.append(box);return;
  }
  for(const p of friends)list.append(readingCard(p));
@@ -330,7 +353,7 @@ function openFriend(id){
   $('pairHeading').textContent='나랑은?';$('pairPlay').textContent='이 친구와 장면 열기';
  const pair=pairReading(mc,ch),voices=el('div','mini-voices');
  for(const [person,reading,role] of [[m,mine,pair.myRole],[p,r,pair.theirRole]]){
-  const box=el('div','mini-voice');box.append(face(person,true),el('b','',person.name+(person.id==='me'?' (나)':'')),el('small','',readingCount(reading)),el('p','','“'+role[2]+'”'));voices.append(box);
+  const box=el('div','mini-voice');box.append(face(person,true),el('b','',person.name+(person.id==='me'&&person.name!=='나'?' (나)':'')),el('small','',readingCount(reading)),el('p','','“'+role[2]+'”'));voices.append(box);
  }
  $('detailPair').replaceChildren(el('strong','',pair.caption),voices,el('p','',pair.exchange));
  }
@@ -345,4 +368,6 @@ $('pairPlay').onclick=()=>{
  const lines={'甲':'편한 대로 해.','辛':'생각보다 괜찮은데?','卯':'알겠어.','午':'됐어, 내가 할게.','申':'생각보다 괜찮은데?'};
  switchMode('future');$('words').value=hit?lines[hit.han]:'편한 대로 해.';count();renderResult();
 };
-updateCast();count();view(location.hash.slice(1)||'scene');
+updateCast();count();view(location.hash.slice(1)||'scene');if(recoveredNotice)toast(recoveredNotice);
+// A #page address makes the browser scroll to that section on load and tuck the poster under the sticky header.
+window.addEventListener('load',()=>{if(location.hash&&scrollY<200)requestAnimationFrame(()=>window.scrollTo(0,0));});
