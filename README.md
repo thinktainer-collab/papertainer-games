@@ -14,6 +14,9 @@ A small game studio, currently in beta testing. Browser games you can play insta
   2D off-road racing (canvas). Fart-boost overtakes, hills and jump ramps,
   three courses that rotate endlessly, garage upgrades. No ending yet.
   Source and later 3D work live in the papertainer repo under `ppung-rally/`.
+- **왜?? (Wae, saju scene play)** — `wae-saju/`
+  A two-person saju "scene play": pick a friend character and re-read what was said today.
+  Runs fully in the browser; characters a player makes are saved in that browser only.
 
 ## Structure
 
