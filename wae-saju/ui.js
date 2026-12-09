@@ -285,6 +285,7 @@ function paintScene(){
  $('extraCue').hidden=changed||!data.extra;$('extraCue').textContent=data.extra||'';
  $('rewrite').textContent=changed?'원래 장면 보기':'다르게 해보면?';
  $('basis').textContent=[m,p].map(c=>{const ch=getChart(c);return c.name+' · '+ch.day+'일주 · '+characterRole(ch).title;}).join(' / ')+'. '+data.lens;
+ last.card={take:$('takeLabel').textContent,title:data.title,line:changed?data.alt:input,voices:[[iSpeak?actor:listener,iSpeak?actorRole:listenerRole,iSpeak?actorWords:listenerWords],[iSpeak?listener:actor,iSpeak?listenerRole:actorRole,iSpeak?listenerWords:actorWords]]};
  $('result').hidden=false;
 }
 function renderResult(){
@@ -368,6 +369,51 @@ $('pairPlay').onclick=()=>{
  const lines={'甲':'편한 대로 해.','辛':'생각보다 괜찮은데?','卯':'알겠어.','午':'됐어, 내가 할게.','申':'생각보다 괜찮은데?'};
  switchMode('future');$('words').value=hit?lines[hit.han]:'편한 대로 해.';count();renderResult();
 };
+// Sharing: a picture of the scene, the lines as text, and an invitation link. Nothing leaves the device unless the person shares it.
+const shareUrl='https://games.papertainer.com/wae-saju/';
+function wrapLines(ctx,text,width){const out=[];let line='';for(const ch of String(text)){if(ch==='\n'){out.push(line);line='';continue;}if(ctx.measureText(line+ch).width>width&&line){out.push(line);line=ch.trim()?ch:'';}else line+=ch;}if(line)out.push(line);return out;}
+function sceneImage(){
+ const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+ const font=getComputedStyle(document.documentElement).fontFamily||'sans-serif';const f=(w,s)=>w+' '+s+'px '+font;
+ x.fillStyle='#f9f7ef';x.fillRect(0,0,1080,1350);
+ const box=(X,Y,W,H,r,fill)=>{x.beginPath();if(x.roundRect)x.roundRect(X,Y,W,H,r);else x.rect(X,Y,W,H);x.fillStyle=fill;x.fill();x.lineWidth=3;x.strokeStyle='#252d29';x.stroke();};
+ x.font=f(900,72);const titleLines=wrapLines(x,last.card.title,860).slice(0,2);
+ x.font=f(600,40);const quoteLines=wrapLines(x,'“'+last.card.line+'”',860).slice(0,3);
+ const posterH=150+titleLines.length*88+quoteLines.length*56+40;
+ box(60,60,960,posterH,40,'#f8c84e');
+ x.fillStyle='#364337';x.font=f(800,34);x.fillText('왜?? · '+last.card.take,110,140);
+ x.fillStyle='#252d29';x.font=f(900,72);let y=240;for(const l of titleLines){x.fillText(l,110,y);y+=88;}
+ x.font=f(600,40);x.fillStyle='#3c473f';for(const l of quoteLines){x.fillText(l,110,y+20);y+=56;}
+ let top=60+posterH+40;
+ last.card.voices.forEach(([person,role,words],i)=>{
+  const fill=i?'#ffebdc':'#e4f1e5';box(60,top,960,300,32,fill);
+  const tone=lookOf(person).color||elementColors[getChart(person).element]||'#c8cabf';
+  x.beginPath();x.ellipse(160,top+110,58,54,i?.15:-.15,0,Math.PI*2);x.fillStyle=tone;x.fill();x.lineWidth=3;x.stroke();
+  x.fillStyle='#252d29';x.beginPath();x.arc(142,top+100,6,0,7);x.arc(178,top+100,6,0,7);x.fill();
+  x.beginPath();x.arc(160,top+124,10,0,Math.PI);x.lineWidth=3;x.stroke();
+  x.font=f(800,36);x.fillText(person.name,250,top+92);x.font=f(500,28);x.fillStyle='#546055';x.fillText(role,250,top+136);
+  x.fillStyle='#252d29';x.font=f(600,40);let yy=top+210;for(const l of wrapLines(x,words,880).slice(0,2)){x.fillText(l,110,yy);yy+=54;}
+  top+=330;
+ });
+ x.fillStyle='#546055';x.font=f(600,30);x.fillText('나도 해보기 → games.papertainer.com/wae-saju',60,1310);
+ return new Promise(r=>c.toBlob(r,'image/png'));
+}
+function sceneText(){return '[왜?? · '+last.card.title+']\n“'+last.card.line+'”\n'+last.card.voices.map(([p,role,w])=>p.name+'('+role+'): '+w).join('\n')+'\n\n나도 해보기 '+shareUrl;}
+async function copyText(text,done){try{await navigator.clipboard.writeText(text);toast(done);}catch{toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.');}}
+$('shareScene').onclick=async()=>{
+ if(!last?.card)return;
+ const blob=await sceneImage();const file=new File([blob],'wae-scene.png',{type:'image/png'});
+ try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'왜?? · '+last.card.title,text:'우리 둘은 이 말을 이렇게 들었대. 나도 해보기 '+shareUrl});return;}}catch(e){if(e?.name==='AbortError')return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wae-scene.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ toast('장면 이미지를 저장했어요.');
+};
+$('copyScene').onclick=()=>{if(last?.card)copyText(sceneText(),'대사를 복사했어요.');};
+async function invite(){
+ const text='같은 말을 우리 둘은 어떻게 들을까? 네 생일로 캐릭터 만들어서 같이 장면 열어보자';
+ try{if(navigator.share){await navigator.share({title:'왜?? 같이 해볼래?',text,url:shareUrl});return;}}catch(e){if(e?.name==='AbortError')return;}
+ copyText(text+' → '+shareUrl,'초대 문구를 복사했어요. 친구에게 붙여 넣어 보내세요.');
+}
+$('inviteFriend').onclick=invite;$('inviteCast').onclick=invite;
 updateCast();count();view(location.hash.slice(1)||'scene');if(recoveredNotice)toast(recoveredNotice);
 // A #page address makes the browser scroll to that section on load and tuck the poster under the sticky header.
 window.addEventListener('load',()=>{if(location.hash&&scrollY<200)requestAnimationFrame(()=>window.scrollTo(0,0));});

@@ -277,3 +277,7 @@ input, select, textarea {font-size: 1rem; min-width: 0;}
 .nav .back {display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 44px; margin-right: -4px; text-decoration: none; font-weight: 800; font-size: 1.2rem; border-radius: 999px;}
 .nav .logo {margin-right: auto;}
 footer a {margin-left: auto; white-space: nowrap; font-weight: 700;}
+
+/* Share and invite. */
+.share-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.share-row .primary{width:auto;flex:1 1 100%;}
+#inviteCast{margin-left:8px}
