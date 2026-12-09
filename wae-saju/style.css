@@ -281,3 +281,4 @@ footer a {margin-left: auto; white-space: nowrap; font-weight: 700;}
 /* Share and invite. */
 .share-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.share-row .primary{width:auto;flex:1 1 100%;}
 #inviteCast{margin-left:8px}
+#shareImage{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;margin:10px 0}#shareImage[hidden],#shareSave[hidden],#shareCopy[hidden],#shareText[hidden]{display:none}#shareSave{display:block;text-align:center;text-decoration:none}.share-note{flex-basis:100%;margin-top:2px}
