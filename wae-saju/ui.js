@@ -12,7 +12,7 @@ function valid(p){if(!p||typeof p.id!=='string'||!p.id||p.id==='new'||typeof p.n
 let recoveredNotice='',protectStored=false;
 (()=>{
  let raw=null;try{raw=localStorage.getItem(storageKey);}catch{return;}
- if(raw===null)return;
+ if(raw==null)return;
  let s=null;try{s=JSON.parse(raw);}catch{}
  const people=s&&Array.isArray(s.people)?s.people:[];
  const kept=[],seen=new Set();
@@ -26,7 +26,7 @@ let recoveredNotice='',protectStored=false;
   try{
    const prefix=storageKey+'.backup';
    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(prefix)&&localStorage.getItem(k)===raw){backedUp=true;break;}}
-   if(!backedUp){localStorage.setItem(localStorage.getItem(prefix)===null?prefix:prefix+'.'+Date.now(),raw);backedUp=true;}
+   if(!backedUp){localStorage.setItem(localStorage.getItem(prefix)==null?prefix:prefix+'.'+Date.now(),raw);backedUp=true;}
   }catch{}
   if(backedUp)recoveredNotice='저장된 캐릭터 일부를 읽지 못해 빼두었어요. 원래 기록은 이 브라우저에 따로 보관했어요.';
   else{protectStored=true;recoveredNotice='저장된 캐릭터 일부를 읽지 못했어요. 원래 기록을 지키려고 이번 화면의 변경은 저장하지 않아요.';}
