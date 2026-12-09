@@ -14,6 +14,9 @@ function josa(word,pair){
  if(pair==='으로/로')return final&&final!==8?withFinal:without;
  return final?withFinal:without;
 }
+// Korean UTC offsets in minutes since 1908 (IANA Asia/Seoul): [UTC minute since 1970, offset]. 540 = UTC+9.
+const koreaOffsets=[[-32479707,510],[-30506910,540],[-11353500,600],[-11203800,540],[-10912860,600],[-10681080,540],[-10390140,600],[-10156920,540],[-9814140,600],[-9632760,540],[-8302140,510],[-7711710,570],[-7528890,510],[-7163070,570],[-6971610,510],[-6659070,570],[-6457530,510],[-6134910,570],[-5933370,510],[-5610750,570],[-5409210,510],[-5086590,570],[-4885050,510],[-4415550,540],[9126300,600],[9348060,540],[9650460,600],[9872220,540]];
+function koreaOffset(utcMinute){let o=540;for(const [t,v] of koreaOffsets){if(utcMinute>=t)o=v;else break;}return o;}
 // The reference civil day (1992-10-24 in Korea) is 계유, index 9.
 function dayCycleIndex(stamp){
  return mod(9+(stamp-Date.UTC(1992,9,24))/dayMs,60);
@@ -40,14 +43,21 @@ function getChart(p){
  }
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
  if(new Date(stamp).toISOString().slice(0,10)>today)throw Error('이미 지난 생년월일을 입력해주세요.');
- const index=dayCycleIndex(stamp);
- let hourPillar='';
+ // Birth clocks in daylight-saving or UTC+8:30 years are converted to today's Korean standard time (UTC+9).
+ let dayStamp=stamp,clock=p.time||'',shift=0;
  if(p.time){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time))throw Error('시각을 확인해주세요.');
- const h=Number(p.time.slice(0,2)), b=Math.floor((h+1)/2)%12;
+  const minute=Number(p.time.slice(0,2))*60+Number(p.time.slice(3)),local=stamp/60000+minute;
+  shift=koreaOffset(local-koreaOffset(local-540))-540;
+  if(shift){const total=minute-shift;dayStamp=stamp+Math.floor(total/1440)*dayMs;const m=mod(total,1440);clock=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+ }
+ const index=dayCycleIndex(dayStamp);
+ let hourPillar='';
+ if(clock){
+ const h=Number(clock.slice(0,2)), b=Math.floor((h+1)/2)%12;
  // 23:00-23:59 keeps today's day pillar (midnight boundary) but starts the next 자시 in the hour cycle.
  const hourDay=h===23?index+1:index;
  hourPillar=stems[(2*(hourDay%5)+b)%10]+branches[b];}
- return {...yearMonthPillars(stamp,p.time),day:stems[index%10]+branches[index%12],hour:hourPillar,element:elements[Math.floor((index%10)/2)]};
+ return {...yearMonthPillars(dayStamp,clock),standardTime:shift?clock:'',day:stems[index%10]+branches[index%12],hour:hourPillar,element:elements[Math.floor((index%10)/2)]};
 }
 const samples={
  heard:['생각보다 괜찮은데?','웬일이야, 먼저 전화를 다 하고?','됐어, 내가 할게.'],
@@ -71,20 +81,20 @@ function compactQuote(input,limit=34){
 }
 // Rules match observable cues. A secondary cue can supply additional context.
 const localReadings=[
- {altBy:'listener',rx:/읽씹|안읽씹|답(?:장|변)?(?:을|이|은|도)?\s*(?:안\s*(?:해|했|하|줘|줬|오)|없|못\s*(?:했|했어|하)|하지\s*않|오지\s*않)|연락(?:이|을)?\s*(?:없|안\s*(?:와|오|했|하))|읽고.{0,8}(?:아무\s*말|무응답)/,title:'답장 자리만 비어 있는 날',a:'지금 바로 이어갈 말을 못 찾았을 수도 있어.',b:'읽은 건지, 답을 기다려야 하는 건지 모르겠어.',why:'한쪽엔 잠깐의 보류가 다른 쪽엔 긴 기다림이 될 수 있어요. 답이 없는 이유까지는 이 장면에 나오지 않아요.',alt:'지금 답하기 어려우면 나중에 편할 때 알려줘.',after:'재촉처럼 들릴 여지를 줄이고 다음 답의 여유를 줬어요.'},
+ {altBy:'listener',neg:true,rx:/읽씹|안읽씹|답(?:장|변)?(?:을|이|은|도)?\s*(?:안\s*(?:해|했|하|줘|줬|오)|없|못\s*(?:했|했어|하)|하지\s*않|오지\s*않)|연락(?:이|을)?\s*(?:없|안\s*(?:와|오|했|하))|읽고.{0,8}(?:아무\s*말|무응답)/,title:'답장 자리만 비어 있는 날',a:'지금 바로 이어갈 말을 못 찾았을 수도 있어.',b:'읽은 건지, 답을 기다려야 하는 건지 모르겠어.',why:'한쪽엔 잠깐의 보류가 다른 쪽엔 긴 기다림이 될 수 있어요. 답이 없는 이유까지는 이 장면에 나오지 않아요.',alt:'지금 답하기 어려우면 나중에 편할 때 알려줘.',after:'재촉처럼 들릴 여지를 줄이고 다음 답의 여유를 줬어요.'},
  {rx:/다시\s*(?:해|하|만들|작성)|고쳐|수정(?:해|하|할|을)|보완|틀렸|잘못했|지적했/,title:'수정을 부탁한 걸까, 평가한 걸까?',a:'손보면 좋겠는 부분을 말하고 싶었어.',b:'한 부분 얘기일까? 내가 한 작업 전부일까?',why:'수정 범위가 빠지면 부탁한 사람은 한 군데를, 듣는 사람은 완성물 전체를 떠올릴 수 있어요.',alt:'좋은 부분은 살리고 여기 한 군데만 같이 볼까?',after:'고칠 범위가 들리니 처음부터 다시 해야 할지 짐작하는 수고가 줄어요.'},
  {rx:/어깨.{0,5}(?:두드|토닥)|우산.{0,10}(?:두고|건네|줬|씌|빌려)|챙겨\s*(?:줬|주|줌)|가져다\s*(?:줬|주)|도와\s*(?:줬|주었|주고)|대신.{0,10}(?:해\s*줬|해줬)/,title:'말 대신 건넨 마음?',a:'필요해 보여서 손이 먼저 갔어.',b:'고마워. 나를 살펴보고 있었나?',why:'건넨 쪽은 가벼운 도움을, 받은 쪽은 특별히 챙겨준 순간을 기억할 수 있어요.',alt:'필요할 것 같아서 챙겼어. 써도 좋아.',after:'도움을 건넨 까닭을 한마디 보탰어요.'},
  {rx:/말(?:을|이)?\s*(?:끊|잘랐)|끼어들|가로챘|말하는데.{0,9}(?:중간|갑자기)/,title:'같은 순간에 말문이 열렸다',a:'생각이 사라지기 전에 보태고 싶었을 수도 있어.',b:'아직 내 문장이 끝나지 않았는데!',why:'말하고 싶은 순간과 듣고 싶은 순서가 어긋났을 수 있어요.',alt:'하던 얘기 마저 듣고 내 생각도 보태도 돼?',after:'대화에 끼어들 차례를 서로 정할 틈이 생겼어요.'},
  {rx:/말(?:도|이|을)?\s*없|말없이|침묵|아무\s*말.{0,6}(?:안|않|없)|조용(?:해|히|했)/,title:'조용한 쪽의 자막은?',a:'먼저 생각을 정리하고 싶었을지도 몰라.',b:'생각 중일까, 여기서 대화를 끝내고 싶은 걸까?',why:'침묵에는 마침표가 없어요. 시간을 갖는 중인지 대화를 마친 건지 밖에서는 구별하기 어려워요.',alt:'조금 생각한 다음에 이어서 말할게.',after:'같은 침묵이어도 다음 대화가 있다는 표시가 생겨요.'},
  {kind:'delay',rx:/늦(?:었|게|을|는|어)|늦장|지각|한참\s*(?:뒤|후|있다)|기다리게/,title:'두 사람 시계가 달랐던 날',a:'내 쪽에선 이 정도면 괜찮다고 생각했을까?',b:'중간에 한마디만 있었으면 마음이 달랐을 텐데.',why:'걸린 시간과 그동안 소식이 있었는지는 서로 다른 문제예요. 상대는 기다린 시간보다 기약이 없었던 순간을 기억할 수 있어요.',alt:'예상보다 늦어져. 언제쯤일지 다시 알려줄게.',after:'기다리는 사람이 다음 소식을 예상할 수 있게 됐어요.'},
  {rx:/차갑|무뚝뚝|단답|딱딱|대답.{0,5}짧|한마디만|대꾸/,title:'짧은 답에 빈칸이 생겼다',a:'필요한 말만 담았다고 생각했을 수도 있어.',b:'목소리까지 짧아진 기분인데?',why:'내용이 짧을수록 표정과 억양은 듣는 쪽이 채워 넣게 돼요.',alt:'지금 조금 바빠서 짧게 답할게. 이야기는 듣고 있어.',after:'짧은 표현의 사정을 덧붙였어요.'},
- {rx:/싫(?:어|다)|어려울\s*(?:것|거)|못\s*(?:갈|가|해|할)|거절(?:했|하|한)|부담/,title:'거절한 건 어느 부분일까?',a:'지금 어려운 부분을 말해두고 싶어.',b:'이번 일만 어려운 걸까, 다음에도 그럴까?',why:'이번 제안과 관계 전체가 한 문장 안에서 겹쳐 들릴 수 있어요.',alt:'이번에는 어려워. 가능한 때가 생기면 말해줄게.',after:'이번 선택이 어디까지인지 더 잘 들려요.'},
+ {neg:true,rx:/싫(?:어|다)|어려울\s*(?:것|거)|못\s*(?:갈|가|해|할)|거절(?:했|하|한)|부담/,title:'거절한 건 어느 부분일까?',a:'지금 어려운 부분을 말해두고 싶어.',b:'이번 일만 어려운 걸까, 다음에도 그럴까?',why:'이번 제안과 관계 전체가 한 문장 안에서 겹쳐 들릴 수 있어요.',alt:'이번에는 어려워. 가능한 때가 생기면 말해줄게.',after:'이번 선택이 어디까지인지 더 잘 들려요.'},
  {rx:/고맙|고마워|감사|덕분|수고(?:했|하셨|했어)|잘했|멋지|멋졌|칭찬|대단해/,title:'기억에 남은 건 어느 부분?',a:'좋았다는 마음부터 전하고 싶었어.',b:'그중에서 뭐가 특히 좋았을까?',why:'건넨 쪽의 감탄 한마디에 듣는 쪽은 나름의 구체적인 장면을 붙일 수 있어요.',alt:'어떤 부분이 좋았는지 한 가지만 더 이야기할게.',after:'칭찬이 향한 곳이 더 또렷해져요.'},
  {rx:/미안|사과(?:를|했|할|하)|섭섭|서운|속상|화났|기분.{0,4}(?:상|나빴)/,title:'그때 마음이 아직 남았을까?',a:'그때 느낀 마음을 알아줬으면 해.',b:'먼저 듣는 게 좋을까, 이유를 설명할까?',why:'마음을 이야기하는 순간에 바로 해명이 돌아오면, 두 사람은 서로 다른 질문에 답하는 셈일 수 있어요.',alt:'먼저 네가 어떻게 느꼈는지 듣고 싶어.',after:'설명하기 전에 감정을 들을 자리를 뒀어요.'},
  {rx:/맨날|매번|항상|또\s*(?:왜|그래|그랬|그러|늦|잊)|원래\s*(?:그래|그렇|이렇)/,title:'오늘 얘기에 지난번이 끼어들었다',a:'비슷한 일이 떠올라서 같이 말했어.',b:'오늘 한 일로 평소의 나까지 정해진 기분이야.',why:'반복을 나타내는 표현은 대화의 범위를 지난 일들로 넓혀요.',alt:'오늘 그 순간에 내가 어떻게 느꼈는지 얘기할게.',after:'대화의 범위를 그때의 한 장면으로 좁혔어요.'},
  {rx:/나중에|다음에|언젠가|좀\s*이따|미뤘|미루자/,title:'‘다음’이 언제쯤일까?',a:'지금보다 괜찮은 때를 찾고 싶었어.',b:'구체적인 때가 있을까, 그냥 인사였을까?',why:'나중이라는 말에 두 사람이 떠올리는 시간표가 다를 수 있어요.',alt:'내일 저녁에 다시 얘기해도 될까?',after:'흐릿했던 다음 장면에 시간이 생겼어요.'},
  {rx:/같이\s*(?:갈|가자|하자|할|먹|볼)|함께|초대|불러\s*줬|만날래|먹을래/,title:'같이하자는 말의 온도',a:'함께하고 싶어서 일단 문을 열었어.',b:'가볍게 물은 걸까, 꼭 오면 좋겠다는 걸까?',why:'제안과 기대는 한마디에 같이 담기기도 해요. 고를 여지가 얼마나 있는지 사람마다 다르게 느낄 수 있어요.',alt:'같이하면 좋겠어. 너 편한 쪽으로 알려줘.',after:'기대와 선택권을 한 줄씩 나눠 말했어요.'},
- {altBy:'listener',rx:/인사.{0,6}(?:피하|피했|안\s*받|지나)|눈.{0,4}(?:피했|피하|마주치지)|못\s*본\s*척|고개.{0,4}(?:돌리|돌렸)|외면|그냥\s*지나/,title:'시선이 빗나간 순간',a:'다른 데 정신이 가 있었을 수도 있어.',b:'나를 봤을까? 모른 척한 걸까?',why:'시선의 방향만으로는 상대가 어디까지 알아차렸는지 확인하기 어려워요.',alt:'아까 지나갈 때 혹시 나 봤어?',after:'의도를 미리 붙이지 않고 본 장면만 꺼냈어요.'},
+ {altBy:'listener',neg:true,rx:/인사.{0,6}(?:피하|피했|안\s*받|지나)|눈.{0,4}(?:피했|피하|마주치지)|못\s*본\s*척|고개.{0,4}(?:돌리|돌렸)|외면|그냥\s*지나/,title:'시선이 빗나간 순간',a:'다른 데 정신이 가 있었을 수도 있어.',b:'나를 봤을까? 모른 척한 걸까?',why:'시선의 방향만으로는 상대가 어디까지 알아차렸는지 확인하기 어려워요.',alt:'아까 지나갈 때 혹시 나 봤어?',after:'의도를 미리 붙이지 않고 본 장면만 꺼냈어요.'},
  {rx:/괜찮(?:아|아요|다고|다|은)|^(?:아냐[, ]*|아니[, ]*|이제\s*)?됐(?:어|어요)(?:[.! ]|$)|상관\s*없/,title:'‘괜찮아’에는 여백이 있다',a:'우선 부담을 덜어주고 싶었을지도 몰라.',b:'정말 괜찮은지 한 번 더 물어봐도 될까?',why:'배려해서 한 대답과 있는 그대로의 대답은 겉모양이 같을 때가 있어요.',alt:'지금은 괜찮아. 바뀌면 내가 말해줄게.',after:'나중에 마음이 달라져도 말할 자리가 생겨요.'},
  {rx:/먼저.{0,5}(?:퇴근|들어갈|갈게)|칼퇴|퇴근.{0,5}(?:해도|할게)|먼저\s*가(?:볼게|봐도|도\s*돼)/,title:'먼저 자리를 뜬다는 말',a:'내 일정을 미리 알려주고 싶었어.',b:'인사일까, 함께 마무리할 일이 남았다는 신호일까?',why:'자리를 뜨는 시간과 맡은 일을 어디까지 끝냈는지는 다른 정보예요. 듣는 쪽은 둘을 이어서 생각할 수 있어요.',alt:'내 몫은 여기까지 해뒀어. 오늘은 먼저 갈게.',after:'일정과 인수인계를 함께 들려줬어요.'},
  {rx:/천천히|급한\s*(?:건|거|일은|것은)\s*아니|서두르지|시간\s*날\s*때/,title:'여유는 얼마만큼일까?',a:'재촉하고 싶지 않아서 여유를 뒀어.',b:'오늘 안에? 아니면 이번 주 안에?',why:'속도를 낮춰도 된다는 말과 기한이 언제인지는 별개의 정보예요.',alt:'금요일까지 편한 시간에 해줘.',after:'예시로 기한을 보태니 속도를 스스로 정하기 쉬워졌어요.'},
@@ -92,6 +102,13 @@ const localReadings=[
  {rx:/메뉴|뭐\s*먹|아무거나|먹고\s*싶은|골라\s*(?:봐|줘)|네가\s*(?:골라|정해)/,title:'고르라는 말, 범위는 어디까지?',a:'네 취향을 먼저 듣고 싶었어.',b:'정말 내가 고르면 돼? 빼고 싶은 것도 있을까?',why:'선택을 맡긴다는 말에는 좋아하지 않는 선택지가 숨어 있을 수 있어요.',alt:'나는 두 가지 다 좋아. 네가 더 끌리는 걸로 하자.',after:'어디까지 골라도 되는지 한 발 또렷해졌어요.'},
  {rx:/농담|장난|ㅋㅋ|ㅎㅎ|놀렸|놀리|웃(?:으며|으면서|었)/,title:'웃음의 타이밍은 같았을까?',a:'조금 가볍게 넘기고 싶었을까?',b:'나랑 같이 웃는 건지, 내 얘길 웃는 건지 궁금해.',why:'웃음의 대상과 타이밍이 서로에게 다르게 보일 수 있어요.',alt:'분위기를 풀고 싶었어. 너한테는 어떻게 들렸어?',after:'내 웃음이 상대에게 어떻게 들렸는지 물어봤어요.'}
 ];
+// "취소하지 않았어", "말을 끊지 않고", "약속을 안 취소했어": the cue happened the other way round.
+function negated(text,match,rule){
+ const rest=text.slice(match.index+match[0].length);
+ if(/^[가-힣]{0,4}\s*(?:지|진|지는|지도)\s*(?:않|못|말)/.test(rest))return true;
+ if(rule?.neg)return false;
+ return /(?:^|\s)(?:안|못)\s*[가-힣]+$/.test(match[0])||/(?:^|\s)(?:안|못)\s*$/.test(text.slice(0,match.index));
+}
 function matchedWords(text,match){
  const tail=text.slice(match.index+match[0].length).match(/^[가-힣A-Za-z0-9]{1,12}/);
  return match[0]+(tail?tail[0]:'');
@@ -101,8 +118,8 @@ function readScene(mode,input,people){
  const quoted=text.match(/[“"'‘]([^”"'’\n]{2,180})[”"'’]/);
  const focus=quoted&&mode!=='action'?quoted[1]:text;
  const noDelay=/늦지\s*않|안\s*늦|늦은\s*(?:게|건)\s*아니/.test(focus);
- const cueMatches=localReadings.map(rule=>({rule,match:focus.match(rule.rx)})).filter(x=>x.match&&!(noDelay&&x.rule.kind==='delay'));
- const known=scenes.find(s=>s.mode===(mode==='action'?'action':'say')&&s.match.test(focus));
+ const cueMatches=localReadings.map(rule=>({rule,match:focus.match(rule.rx)})).filter(x=>x.match&&!(noDelay&&x.rule.kind==='delay')&&!negated(focus,x.match,x.rule));
+ const known=scenes.find(s=>{if(s.mode!==(mode==='action'?'action':'say'))return false;const m=focus.match(s.match);return m&&!negated(focus,m,s);});
  const best=cueMatches[0];
  let data;
  if(known){data={...known,custom:false};}

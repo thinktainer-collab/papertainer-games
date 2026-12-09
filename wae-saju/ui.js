@@ -67,7 +67,7 @@ function portraitPanel(chart){
   dot.setAttribute('style','background:'+elementColors[element]);
   cell.append(dot,el('span','',element+' '+portrait.counts[element]));scores.append(cell);
  }
- panel.append(grid,el('h4','','어떤 오행이 자주 보일까?'),scores);
+ panel.append(grid);if(chart.standardTime)panel.append(el('small','book-fine','태어난 해의 서머타임·표준시를 반영해 지금 표준시 '+chart.standardTime+' 기준으로 계산했어요.'));panel.append(el('h4','','어떤 오행이 자주 보일까?'),scores);
  const leaders=portrait.leaders.join('·');
  panel.append(el('p','book-fine','확인한 '+portrait.total+'글자에서 '+leaders+(portrait.leaders.length>1?' 오행이 각각 ':' 오행이 ')+portrait.peak+'번 보여요.'));
  if(portrait.total<8)panel.append(el('small','book-fine','비어 있는 기둥은 오행을 셀 때 빼두었어요.'));
