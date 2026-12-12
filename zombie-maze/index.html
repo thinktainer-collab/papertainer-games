@@ -80,6 +80,10 @@
   .screen p { margin: 4px 0; font-size: 14px; color: #ccd; }
   .screen ul { text-align: left; font-size: 13px; color: #dde; line-height: 1.6; margin: 8px 0; padding-left: 20px; max-width: 460px; }
   .big { margin-top: 12px; padding: 14px 44px; font-size: 20px; font-weight: 800; color: #000; background: #9f6; border: 3px solid #fff; border-radius: 6px; font-family: inherit; }
+  .big:disabled { opacity: .4; cursor: not-allowed; }
+  #difficulty { font: inherit; padding: 5px 12px; background: #17243b; color: #fff; border: 2px solid #9f6; }
+  #win.sad { background: #030408; }
+  #win.sad h1 { color: #a8b6c9; text-shadow: 3px 3px #25304a; }
   .big:active { background: #cfa; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .big.alt { background: #cde; padding: 10px 30px; font-size: 16px; }
@@ -168,13 +172,13 @@
 </div>
 
 <div id="memory" class="overlay hidden" role="dialog" aria-label="메모리 게임">
-  <div class="ohead"><b>메모리 게임</b><span>AI보다 짝을 더 많이 찾아야 문이 열린다</span></div>
+  <div class="ohead"><b>메모리 게임</b><span>AI보다 짝을 더 많이 찾으면 사이보그 체력이 절반</span></div>
   <div class="mem">
     <div class="side">
       <div class="score"><div><small>나</small><strong id="memme">0</strong></div><i>:</i><div><small>AI</small><strong id="memai">0</strong></div></div>
       <div id="memturn" class="me">내 차례</div>
       <p id="memmsg"></p>
-      <button id="memretry" class="big hidden" type="button">다시 도전</button>
+      <button id="memretry" class="big hidden" type="button">다시 도전</button><button id="memgiveup" class="big alt hidden" type="button">포기하고 문 열기</button>
     </div>
     <div id="memgrid"></div>
   </div>
@@ -187,7 +191,7 @@
     <div class="side">
       <ul id="holist"></ul>
       <p id="homsg"></p>
-      <button id="horetry" class="big hidden" type="button">다시 도전</button>
+      <button id="horetry" class="big hidden" type="button">다시 도전</button><button id="hogiveup" class="big alt hidden" type="button">포기하고 문 열기</button>
     </div>
   </div>
 </div>
@@ -195,7 +199,7 @@
 <div id="title" class="screen">
   <a class="brandlink" href="../" aria-label="Papertainer Games 홈으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 12l20-9-9 20-2-8-9-3z"/></svg>PAPERTAINER <span>Games</span><em>BETA</em></a>
   <h1>좀비 미로 탈출</h1>
-  <p>1화: 열쇠 4개를 찾아 미로를 빠져나가라! · 2화: 추격전과 좀비 떼 · 3화: 더 센 메카와 엄청 빠른 좀비 · 4화: 사이보그와 두뇌 게임</p>
+  <p>1화: 열쇠 4개를 찾아 미로를 빠져나가라! · 2화: 추격전과 좀비 떼 · 3화: 더 센 메카와 엄청 빠른 좀비 · 4화: 선택형 두뇌 게임과 사이보그 · 5화: 아파트 계단과 옥상 구조</p>
   <ul>
     <li><b>왼쪽 화면</b> 드래그: 이동 &nbsp;/&nbsp; <b>오른쪽 화면</b> 드래그: 시점</li>
     <li><b>발사</b>: 권총 (탄환 무한, 좀비는 한 방)</li>
@@ -204,8 +208,10 @@
     <li>화면을 <b>가로</b>로 돌리면 더 편해요</li>
     <li><b>PC</b>: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · 마우스 시점 · <kbd>F</kbd> 또는 클릭 발사 · <kbd>E</kbd> 행동</li>
   </ul>
+  <label for="difficulty">게임 난이도 <select id="difficulty"><option value="easy">쉬움</option><option value="normal">보통</option><option value="hard">어려움</option></select></label>
+  <p>앞 화를 클리어하면 다음 화가 열립니다. 선택한 난이도는 이번 화 동안 유지됩니다.</p>
   <button id="start" class="big">1화 시작</button>
-  <div class="row"><button id="start2" class="big alt">2화 시작</button><button id="start3" class="big alt">3화 시작</button><button id="start4" class="big alt">4화 시작</button></div>
+  <div class="row"><button id="start2" class="big alt">2화 시작</button><button id="start3" class="big alt">3화 시작</button><button id="start4" class="big alt">4화 시작</button><button id="start5" class="big alt">5화 시작</button></div>
   <a href="../">← 게임 목록으로</a>
 </div>
 
@@ -223,9 +229,25 @@
   <p id="wintext"></p>
   <button id="next" class="big">2화 계속하기</button>
   <button id="again" class="big alt">이번 화 다시 하기</button>
+  <button id="home" class="big alt">처음으로</button>
   <a href="../">← 게임 목록으로</a>
 </div>
 
+<div id="episodeIntro" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="introtitle">
+  <h1 id="introtitle"></h1><div id="introtext"></div><p id="introcount" aria-live="polite"></p>
+  <button id="introskip" class="big">건너뛰기</button>
+</div>
+<div id="gateChoice" class="screen hidden" role="dialog" aria-modal="true" aria-label="문 앞 선택">
+  <h1>문 앞의 선택</h1><p>도전은 선택입니다. 실패하면 다시 도전하거나 문을 열 수 있습니다.</p>
+  <button id="gateopen" class="big">그냥 문 열기</button>
+  <div class="row"><button id="gatememory" class="big alt">메모리 게임 도전</button><button id="gatehidden" class="big alt">숨은 그림 찾기 도전</button></div>
+  <p>메모리 승리: 사이보그 체력 절반 · 숨은 그림 성공: 사이보그 구간 생략</p>
+</div>
+<div id="miniChoice" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="minititle">
+  <h1 id="minititle">도전 난이도</h1><p>게임 난이도와 따로 선택합니다.</p>
+  <div class="row"><button id="minieasy" class="big">쉬움</button><button id="mininormal" class="big alt">보통</button><button id="minihard" class="big alt">어려움</button></div>
+  <p>메모리 AI 기억률: 40% / 70% / 90%</p><p>숨은 그림 제한시간: 90 / 60 / 40초</p>
+</div>
 <script type="module" src="game/game.js"></script>
 </body>
 </html>

@@ -6,10 +6,11 @@ A small game studio, currently in beta testing. Browser games you can play insta
 ## Games
 
 - **좀비 미로 탈출 (Zombie Maze Escape)** — `zombie-maze/`
-  3D first-person mobile game. Episode 1: find four keys and escape the maze.
-  Episode 2: a chase through a larger maze and zombie hordes.
-  Episode 3: a bigger mecha, a five-boss battle and a very fast two-phase zombie.
-  Episode 4: a gun zombie, a memory game against an AI, a cyborg you throw with the mecha clamp, and a one-minute hidden-object search.
+  모바일 중심의 3D 일인칭 게임. 쉬움·보통·어려움을 고르고 화를 순서대로 해금합니다.
+  1화: 열쇠 네 개와 미로 탈출. 2화: 큰 미로 추격전과 좀비 떼.
+  3화: 더 큰 메카와 두 단계의 엄청 빠른 좀비.
+  4화: 총 쏘는 좀비, 선택형 메모리·숨은 그림 도전과 사이보그.
+  5화: 아파트 12층 계단실, 67초 옥상 생존, 구조 헬기의 새드엔딩.
 - **뿡뿡 랠리 (Ppung Ppung Rally)** — `ppung-rally/`
   2D off-road racing (canvas). Fart-boost overtakes, hills and jump ramps,
   three courses that rotate endlessly, garage upgrades. No ending yet.
