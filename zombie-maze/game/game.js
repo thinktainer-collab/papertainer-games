@@ -812,6 +812,7 @@ function setDoor(door, tiles, open) {
 
 function setStage(st) {
   S.stage = st;
+  saveProgress();
   const mazeLike = st === 'maze' || st === 'chase';
   scene.fog.far = mazeLike ? 30 : 70;
   scene.fog.near = mazeLike ? 3 : 8;
@@ -901,10 +902,10 @@ function startStage(st) {
   }
 }
 
-function newGame(ep = 1) {
+function newGame(ep = 1, resume = false) {
   if (ep < 1 || ep > unlocked) return;
   EP = ep; difficulty = selectedDifficulty;
-  for (const id of ['fire', 'cross', 'topleft', 'stickhint']) $(id).classList.remove('hidden');   // 5화 엔딩에서 숨긴 조작 UI 복구
+  for (const id of ['fire', 'cross', 'topleft', 'stickhint', 'pausebtn']) $(id).classList.remove('hidden');   // 5화 엔딩에서 숨긴 조작 UI 복구
   buildWorld();
   zombies = []; bosses = []; boss = null; ballZ = null; chaser = null; fz = null; gz = null; cy = null;
   closeOverlays();
@@ -913,7 +914,7 @@ function newGame(ep = 1) {
   $('fade').style.background = '#fff'; $('fade').style.opacity = 0;
   startStage(['maze', 'e2boss', 'e3ball', 'e4gun', 'e5stairs'][ep - 1]);
   S.running = true;
-  openEpisodeIntro();
+  if (!resume) openEpisodeIntro();
   say(['열쇠 4개를 찾아 탈출하라!', '레이저를 맞아도 죽지 않는 좀비가 나타났다!', '공 던지는 좀비가 업그레이드돼서 돌아왔다! 더 큰 메카에 타라!', '총 쏘는 좀비가 나타났다! 더 센 메카의 레이저로 없애라!', '계단을 올라 옥상으로 가라!'][ep - 1], 3.4);
 }
 
@@ -990,7 +991,10 @@ addEventListener('keydown', (e) => {
   if ((e.code === 'KeyE' || e.code === 'Space') && S.running && actionFn && !e.repeat) actionFn();
 });
 addEventListener('keyup', (e) => { keysDown[e.code] = false; });
-document.addEventListener('visibilitychange', () => { last = performance.now(); });
+document.addEventListener('visibilitychange', () => {
+  last = performance.now();
+  if (document.hidden && S.running && !S.cine && S.stage !== 'win') openPause();
+});
 
 function begin() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { /* 소리 없이 진행 */ } }
@@ -1012,7 +1016,7 @@ $('difficulty').addEventListener('change', (e) => {
 });
 $('home').addEventListener('click', () => {
   closeOverlays(); S.running = false; S.cine = null;
-  $('win').classList.add('hidden'); $('hud').classList.add('hidden'); $('title').classList.remove('hidden'); refreshTitle();
+  $('win').classList.add('hidden'); $('hud').classList.add('hidden'); $('title').classList.remove('hidden'); refreshTitle(); refreshContinue();
 });
 refreshTitle();
 $('again').addEventListener('click', () => { begin(); newGame(EP); });
@@ -1819,7 +1823,7 @@ function resumeFromOverlay(id) {
   S.running = true;
 }
 function closeOverlays() {
-  for (const id of ['memory', 'hidden', 'episodeIntro', 'gateChoice', 'miniChoice']) $(id).classList.add('hidden');
+  for (const id of ['memory', 'hidden', 'episodeIntro', 'gateChoice', 'miniChoice', 'pause']) $(id).classList.add('hidden');
   clearTimeout(MEM.timer); clearTimeout(HO.timer); HO.on = false; INTRO.left = 0;
 }
 
@@ -2119,7 +2123,7 @@ function finishEpisode() {
 }
 function showClear() {
   if (EP === 5) { S.endingBeat = '끝…?'; setStage('win'); }
-  S.cine = null; S.running = false; unlockNext();
+  S.cine = null; S.running = false; unlockNext(); clearProgress();
   const sec = Math.floor(S.time);
   $('wintitle').textContent = EP === 5 ? '끝…?' : EP + '화 클리어!';
   $('wintime').textContent = `플레이 시간 ${Math.floor(sec / 60)}분 ${sec % 60}초 · 난이도 ${DIFFICULTIES[difficulty].name}`;
@@ -2276,7 +2280,7 @@ function startHelicopterEnding() {
   fireHeld = false; looks.clear(); for (const key in keysDown) keysDown[key] = false;
   stick.x = stick.y = 0; actionFn = null;
   gun.visible = mechArms.visible = false; $('cockpit').classList.add('hidden');
-  for (const id of ['act', 'fire', 'cross', 'bosswrap', 'topleft', 'stickhint', 'stickbase', 'minimap']) $(id).classList.add('hidden');
+  for (const id of ['act', 'fire', 'cross', 'bosswrap', 'topleft', 'stickhint', 'stickbase', 'minimap', 'pausebtn']) $(id).classList.add('hidden');
   $('fade').style.background = '#000';
 }
 function updateHelicopterEnding(dt) {
@@ -2313,6 +2317,72 @@ function updateHelicopterEnding(dt) {
   if (t >= 18) showClear();
 }
 
+// ───────────────────────── 이어하기 · 일시정지 ─────────────────────────
+// 구간이 바뀔 때마다 "몇 화, 어느 구간, 난이도"를 저장한다. 이어하면 그 구간 처음부터 다시 시작한다.
+const SAVE_KEY = 'zm.save';
+const SAVE_AT = { final: 'ball', e3door: 'e3war', e4mem: 'e4gate', e4hidden: 'e4gate', e5rescue: 'e5roof', e5ending: 'e5roof' };
+const STAGE_NAME = {
+  maze: '미로', boss: '가장 센 좀비', gate: '큰 문', ball: '공 던지는 좀비',
+  e2boss: '레이저에 버티는 좀비', e2gate: '추격전 문', chase: '추격전', horde1: '좀비 떼', horde2: '좀비 50마리',
+  e3ball: '업그레이드 공 좀비', e3gate: '대전투 문', e3war: '대전투', e3fast: '엄청 빠른 좀비',
+  e4gun: '총 쏘는 좀비', e4gate: '선택의 문', e4cy: '사이보그', e4door: '마지막 문',
+  e5stairs: '계단', e5roof: '옥상 생존',
+};
+function saveProgress() {
+  if (S.stage === 'win') { clearProgress(); return; }
+  const stage = SAVE_AT[S.stage] || S.stage;
+  if (!STAGE_NAME[stage]) return;
+  const data = { v: 1, ep: EP, stage, difficulty, time: Math.floor(S.time), floor: S.floor || 1, fz2: !!S.flags.fz2, memoryReward: !!S.flags.memoryReward, hiddenReward: !!S.flags.hiddenReward };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (_) { /* 저장 실패: 이어하기 없이 진행 */ }
+}
+function clearProgress() { try { localStorage.removeItem(SAVE_KEY); } catch (_) { /* 무시 */ } }
+function loadProgress() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d || d.v !== 1 || !(d.ep >= 1 && d.ep <= 5) || d.ep > unlocked || !STAGE_NAME[d.stage] || !DIFFICULTIES[d.difficulty]) return null;
+    return d;
+  } catch (_) { return null; }
+}
+function refreshContinue() {
+  const d = loadProgress(), b = $('continue');
+  b.classList.toggle('hidden', !d);
+  if (d) b.textContent = `이어하기 · ${d.ep}화 ${STAGE_NAME[d.stage]}${d.stage === 'e5stairs' ? ' ' + d.floor + '층' : ''} (${DIFFICULTIES[d.difficulty].name})`;
+}
+function resumeGame() {
+  const d = loadProgress();
+  if (!d) { refreshContinue(); return; }
+  const keep = selectedDifficulty;
+  selectedDifficulty = d.difficulty;
+  newGame(d.ep, true);
+  selectedDifficulty = keep;
+  S.time = d.time || 0; S.floor = d.floor || 1;
+  if (d.fz2) S.flags.fz2 = 1;
+  if (d.memoryReward) S.flags.memoryReward = true;
+  if (d.hiddenReward) S.flags.hiddenReward = true;
+  if (d.stage === 'e4door') {
+    startStage('e4cy');
+    if (d.hiddenReward && cy) { world.remove(cy.g); cy = null; revealEpisode4Door(); }
+  } else startStage(d.stage);
+  if (EP === 1 && (d.stage === 'ball')) setDoor(gate, GATE_TILES, true);     // 큰 문 안쪽 구간은 문이 열린 상태로
+  S.running = true;
+  say(`${d.ep}화 ${STAGE_NAME[d.stage]}부터 이어서 시작!`, 3);
+}
+$('continue').addEventListener('click', () => { begin(); resumeGame(); });
+refreshContinue();
+
+function openPause() {
+  if (!S.running || S.cine) return;
+  saveProgress();
+  pauseForOverlay('pause');
+}
+$('pausebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); openPause(); });
+addEventListener('keydown', (e) => { if ((e.code === 'KeyP' || e.code === 'Escape') && S.running) openPause(); });
+$('resume').addEventListener('click', () => { last = performance.now(); resumeFromOverlay('pause'); });
+$('pausehome').addEventListener('click', () => {
+  saveProgress(); closeOverlays(); S.running = false;
+  $('hud').classList.add('hidden'); $('title').classList.remove('hidden'); refreshTitle(); refreshContinue();
+});
+
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -2342,5 +2412,6 @@ window.__zg = {
   get chaser() { return chaser; }, get exitDoor() { return exitDoor; }, get gate() { return gate; },
   get mecha() { return mechaModel; },
   startStage, newGame, update, findAction, hurt, finishEpisode, tapHidden, aiTurn, endMemory,
+  saveProgress, loadProgress, resumeGame, openPause,
   openGateChoice, selectMini, enterCyborg, revealEpisode4Door, updateIntro, updateHelicopterEnding, T,
 };
